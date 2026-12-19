@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace MailTd;
 
+use MailTd\Internal\Auth;
 use MailTd\Internal\Transport;
 use SensitiveParameter;
 
-/** Each client has one credential. Opening a mailbox never changes that credential. */
+/** Opening a mailbox never changes the client's credentials. */
 final readonly class Client
 {
-    public const VERSION = '3.0.0';
+    public const VERSION = '3.1.0';
+    private const BASE_URL = 'https://api.mail.td/api/v2';
 
     public Mailboxes $mailboxes;
     public CatchAll $catchAll;
@@ -19,8 +21,8 @@ final readonly class Client
     public Workspace $workspace;
 
     public function __construct(
-        #[SensitiveParameter] string $token,
-        string $baseUrl = 'https://api.mail.td/api/v2',
+        #[SensitiveParameter] string|Auth $token,
+        string $baseUrl = self::BASE_URL,
         float $timeout = 30.0,
         int $maxRetries = 3,
     ) {
@@ -30,5 +32,16 @@ final readonly class Client
         $this->webhooks = new Webhooks($http);
         $this->tokens = new Tokens($http);
         $this->workspace = new Workspace($http);
+    }
+
+    public static function guest(string $baseUrl = self::BASE_URL, float $timeout = 30.0): self
+    {
+        return new self(Auth::Guest, $baseUrl, $timeout);
+    }
+
+    /** @return array{id: string, address: string, token: string, password: string} */
+    public function quick(): array
+    {
+        return $this->mailboxes->quick();
     }
 }

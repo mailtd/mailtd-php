@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MailTd;
 
 use InvalidArgumentException;
+use MailTd\Exception\ProtocolException;
 use MailTd\Internal\Json;
+use MailTd\Internal\ProofOfWork;
 use MailTd\Internal\Transport;
 use SensitiveParameter;
 
@@ -20,7 +22,12 @@ final readonly class Mailboxes
     /** @return list<array{domain: string, id?: string, default?: bool, pro_only?: bool, sort_order?: int}> */
     public function listSystemDomains(): array
     {
-        $domains = Json::rows($this->http->get(['system-domains']), 'domains');
+        return $this->systemDomains(retry: true);
+    }
+
+    private function systemDomains(bool $retry): array
+    {
+        $domains = Json::rows($this->http->get(['system-domains'], retry: $retry), 'domains');
         $public = array_flip(['id', 'domain', 'default', 'pro_only', 'sort_order']);
         foreach ($domains as $index => $item) {
             Json::requiredString($item, 'domain');
@@ -28,6 +35,52 @@ final readonly class Mailboxes
         }
 
         return $domains;
+    }
+
+    private static function quickPassword(): string
+    {
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        $last = strlen($alphabet) - 1;
+        do {
+            $password = '';
+            for ($i = 0; $i < 6; $i++) {
+                $password .= $alphabet[random_int(0, $last)];
+            }
+        } while (!preg_match('/[A-Z]/', $password) || !preg_match('/[a-z]/', $password) || !preg_match('/[0-9]/', $password));
+
+        return $password;
+    }
+
+    /** @internal */
+    public function quick(): array
+    {
+        $guest = $this->http->isGuest();
+        $domain = null;
+        foreach ($this->systemDomains(retry: false) as $item) {
+            $name = strtolower(trim($item['domain']));
+            if ($name === '' || ($guest && ($item['pro_only'] ?? false))) {
+                continue;
+            }
+            if (($item['default'] ?? false) === true) {
+                $domain = $name;
+                break;
+            }
+            $domain ??= $name;
+        }
+        if ($domain === null) {
+            throw new ProtocolException('No available system domain');
+        }
+
+        $address = bin2hex(random_bytes(10)) . '@' . $domain;
+        $password = self::quickPassword();
+        $session = $guest
+            ? self::session(ProofOfWork::create($this->http, $address, $password))
+            : $this->create($address, $password);
+        if ($session['address'] !== $address || trim($session['id']) === '' || !Transport::validToken($session['token'])) {
+            throw new ProtocolException('Invalid mailbox creation response');
+        }
+
+        return ['id' => $session['id'], 'address' => $address, 'token' => $session['token'], 'password' => $password];
     }
 
     /** Only include verified custom domains. Never expose DNS verification secrets here. */
@@ -79,6 +132,9 @@ final readonly class Mailboxes
 
     private static function session(#[SensitiveParameter] array $response): array
     {
+        if (($response['status'] ?? null) === 'retry') {
+            throw new ProtocolException('Unexpected mailbox proof challenge');
+        }
         Json::requiredString($response, 'id');
         Json::requiredString($response, 'address');
         Json::requiredString($response, 'token');

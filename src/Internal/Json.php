@@ -6,11 +6,12 @@ namespace MailTd\Internal;
 
 use JsonException;
 use MailTd\Exception\ProtocolException;
+use SensitiveParameter;
 
 /** @internal */
 final class Json
 {
-    public static function object(string $body): array
+    public static function object(#[SensitiveParameter] string $body): array
     {
         try {
             $data = json_decode($body, true, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
@@ -42,7 +43,7 @@ final class Json
         return $rows;
     }
 
-    public static function requiredString(array $data, string $key): string
+    public static function requiredString(#[SensitiveParameter] array $data, string $key): string
     {
         $value = $data[$key] ?? null;
         if (!is_string($value) || $value === '') {

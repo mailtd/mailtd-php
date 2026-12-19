@@ -14,7 +14,7 @@ abstract class HttpTestCase extends TestCase
     private array $pipes = [];
     protected string $baseUrl;
 
-    protected function client(array $responses, string $token = 'td_test', int $maxRetries = 3): Client
+    protected function client(array $responses, ?string $token = 'td_test', int $maxRetries = 3): Client
     {
         $this->process = proc_open(
             [PHP_BINARY, __DIR__ . '/server.php'],
@@ -36,23 +36,29 @@ abstract class HttpTestCase extends TestCase
         self::assertStringStartsWith('127.0.0.1:', $address);
         $this->baseUrl = "http://$address/gateway";
 
-        return new Client($token, $this->baseUrl, timeout: 3, maxRetries: $maxRetries);
+        return $token === null
+            ? Client::guest(baseUrl: $this->baseUrl, timeout: 3)
+            : new Client($token, $this->baseUrl, timeout: 3, maxRetries: $maxRetries);
     }
 
-    protected function request(string $method, string $path, string $token = 'td_test'): array
+    protected function request(string $method, string $path, ?string $token = 'td_test'): array
     {
         $request = json_decode((string) fgets($this->pipes[1]), true, flags: JSON_THROW_ON_ERROR);
         self::assertSame("$method /gateway/api/v2$path HTTP/1.1", $request['line']);
-        self::assertSame("Bearer $token", $request['headers']['authorization']);
+        if ($token === null) {
+            self::assertArrayNotHasKey('authorization', $request['headers']);
+        } else {
+            self::assertSame("Bearer $token", $request['headers']['authorization']);
+        }
         self::assertSame('mailtd-php/' . Client::VERSION, $request['headers']['user-agent']);
         $request['body'] = base64_decode($request['body']);
 
         return $request;
     }
 
-    protected function payload(string $method, string $path): array
+    protected function payload(string $method, string $path, ?string $token = 'td_test'): array
     {
-        $request = $this->request($method, $path);
+        $request = $this->request($method, $path, $token);
         self::assertSame('application/json', $request['headers']['content-type']);
 
         return json_decode($request['body'], true, flags: JSON_THROW_ON_ERROR);

@@ -16,7 +16,7 @@
 Give each integration test its own private inbox or receive mail in a password-protected mailbox.
 Version 3 uses PHP's cURL extension to access the [Mail.td HTTP API v2](https://mail.td/api/v2/docs).
 
-[Installation](#installation) · [Private inboxes](#private-inboxes) · [Personal mailboxes](#personal-mailboxes) · [Live messages](#live-messages) · [Errors](#errors-and-retries)
+[Installation](#installation) · [Quick mailbox](#quick-mailbox) · [Private inboxes](#private-inboxes) · [Personal mailboxes](#personal-mailboxes) · [Live messages](#live-messages) · [Errors](#errors-and-retries)
 
 ## Installation
 
@@ -26,7 +26,8 @@ You need PHP 8.2 or later, the cURL extension and Composer. Install the package 
 composer require mailtd/mailtd
 ```
 
-In your personal workspace, create an [API token](https://mail.td/pro/tokens) with `personal_full` access to run both examples.
+You can create a [quick mailbox](#quick-mailbox) as a guest. For the authenticated examples,
+create an [API token](https://mail.td/pro/tokens) with `personal_full` access in your personal workspace.
 The examples use the live API by default. In Bash, enter the token without saving it in shell history.
 
 ```bash
@@ -37,6 +38,41 @@ export MAILTD_TOKEN
 
 Save one example as `example.php` next to your application's `composer.json` and run `php example.php`.
 JSON objects become associative arrays with the original field names.
+
+## Quick mailbox
+
+The generated password is six characters long and includes uppercase letters, lowercase letters and digits.
+
+`quick()` generates a random address and password on the default system domain, or the first
+available system domain if there is no default. Guests solve proof of work locally.
+The call is synchronous. In an event-driven application, run it in a worker.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use MailTd\Client;
+
+require __DIR__ . '/vendor/autoload.php';
+
+$mailbox = Client::guest()->quick();
+$reader = new Client($mailbox['token']);
+$page = $reader->mailboxes->listMessages($mailbox['id']);
+echo $mailbox['address'], PHP_EOL;
+```
+
+To create the mailbox with your API token, replace the guest creation line with the following code.
+The SDK sends your token on both requests and skips proof of work. Authentication failures stop the call.
+
+```php
+$token = getenv('MAILTD_TOKEN') ?: throw new RuntimeException('Set MAILTD_TOKEN');
+$mailbox = (new Client($token))->quick();
+```
+
+The result contains `id`, `address`, `token` and `password`. Keep the mailbox token and password
+out of logs. The original client keeps its credentials. To use a local test server, pass
+`baseUrl: 'http://127.0.0.1:8080'` to both `Client::guest()` and `new Client(...)`.
 
 ## Private inboxes
 
@@ -169,6 +205,7 @@ and a `retry_ms` hint in `details`. Reconnect explicitly, check for missed messa
 
 | Entry point | Operations |
 | --- | --- |
+| `$client->quick()` | Create a random password-protected mailbox |
 | `$client->mailboxes` | Personal mailboxes, history, messages, attachments and custom domains |
 | `$client->catchAll` | Private domains, inboxes, injection, long polling, SSE and SMTP load tests |
 | `$client->catchAll->message($domain, $id)` | Headers, links, text, HTML, SMTP logs, attachments and original bytes |
@@ -192,7 +229,9 @@ and a `retry_ms` hint in `details`. Reconnect explicitly, check for missed messa
   and `retryAfter` in seconds. Terminal SSE events can have HTTP status 200.
 - `MailTd\Exception\TransportException` reports connection failures, timeouts and an unexpected
   end of the stream. `MailTd\Exception\ProtocolException` reports malformed responses.
-- Read-only GET requests retry up to three times on HTTP 429 and 503. The SDK respects
+- `quick()` propagates HTTP and network errors immediately. Only a valid guest proof challenge
+  triggers another submission, up to three times, with at least one second between attempts.
+- Other read-only GET requests retry up to three times on HTTP 429 and 503. The SDK respects
   `Retry-After` and `RateLimit-Reset`. It returns the error immediately for delays above 30 seconds.
   Without a hint, delays start at 500 ms and double. Writes, reads with deletion, personal mailbox
   polling and SSE subscriptions are never automatically replayed.

@@ -31,6 +31,10 @@ while (($input = fgets(STDIN)) !== false) {
     if ($reply !== null) {
         [$status, $data] = $reply;
         $bytes = base64_decode($data, true);
+        if (str_contains($bytes, '{address}')) {
+            $address = json_decode($body, true, flags: JSON_THROW_ON_ERROR)['address'];
+            $bytes = str_replace('{address}', $address, $bytes);
+        }
         $fields = ($reply[2] ?? []) + [
             'Content-Type' => 'application/json',
             'Content-Length' => strlen($bytes),

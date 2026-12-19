@@ -23,12 +23,12 @@ final readonly class Transport
     public bool $personal;
 
     public function __construct(
-        #[SensitiveParameter] private string $token,
+        #[SensitiveParameter] private string|Auth $token,
         string $baseUrl,
         public float $timeout,
         private int $maxRetries,
     ) {
-        if (!preg_match('/^[!-~]+$/D', $token)) {
+        if (is_string($token) && !self::validToken($token)) {
             throw new InvalidArgumentException('Supply a token without the Bearer prefix');
         }
         if (!is_finite($timeout) || $timeout <= 0 || $maxRetries < 0 || $maxRetries > 10) {
@@ -36,8 +36,18 @@ final readonly class Transport
         }
 
         $this->baseUrl = self::apiRoot($baseUrl);
-        $this->personal = str_starts_with($token, 'td_') || str_starts_with($token, 'tm_pro_');
+        $this->personal = is_string($token) && (str_starts_with($token, 'td_') || str_starts_with($token, 'tm_pro_'));
         $this->reader = curl_init();
+    }
+
+    public static function validToken(#[SensitiveParameter] string $token): bool
+    {
+        return preg_match('/^[!-~]+$/D', $token) === 1;
+    }
+
+    public function isGuest(): bool
+    {
+        return $this->token === Auth::Guest;
     }
 
     public function __debugInfo(): array
@@ -84,9 +94,10 @@ final readonly class Transport
         array $path,
         #[SensitiveParameter] array|string|null $body = null,
         array $query = [],
+        ?int &$status = null,
     ): array {
         $url = $this->url($path, $query);
-        $result = $this->execute(curl_init(), $method, $url, self::JSON, $this->timeout, $body);
+        $result = $this->execute(curl_init(), $method, $url, self::JSON, $this->timeout, $body, status: $status);
 
         return Json::object($result ?? throw new ProtocolException('Missing JSON response'));
     }
@@ -114,8 +125,12 @@ final readonly class Transport
         float $timeout,
         #[SensitiveParameter] array|string|null $body = null,
         ?InboxStream $stream = null,
+        ?int &$status = null,
     ): ?string {
-        $headers = ["Authorization: Bearer $this->token", "Accept: $accept"];
+        $headers = ["Accept: $accept"];
+        if (is_string($this->token)) {
+            $headers[] = "Authorization: Bearer $this->token";
+        }
         $responseHeaders = [];
         $deadlineMs = max(1, (int) ceil($timeout * 1000));
         $options = [
