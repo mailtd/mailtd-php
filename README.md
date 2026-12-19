@@ -5,6 +5,8 @@
 </p>
 
 <p align="center">
+  <a href="https://packagist.org/packages/mailtd/mailtd"><img src="https://img.shields.io/packagist/v/mailtd/mailtd" alt="Packagist Version"></a>
+  <a href="https://packagist.org/packages/mailtd/mailtd"><img src="https://img.shields.io/packagist/dt/mailtd/mailtd" alt="Packagist Downloads"></a>
   <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4" alt="PHP 8.2+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4C9A2A" alt="MIT License"></a>
 </p>
