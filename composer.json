@@ -1,0 +1,34 @@
+{
+    "name": "mailtd/mailtd",
+    "description": "PHP client for Mail.td mailboxes and private email testing",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://mail.td/api",
+    "keywords": ["email", "mailbox", "testing", "smtp", "sse"],
+    "support": {
+        "docs": "https://mail.td/api/v2/docs"
+    },
+    "require": {
+        "php": "^8.2",
+        "ext-curl": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "MailTd\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "MailTd\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit --bootstrap vendor/autoload.php tests"
+    },
+    "archive": {
+        "exclude": ["/vendor", "/tests", "/composer.lock", "/.git*", "/.phpunit*", "/*.zip"]
+    }
+}
