@@ -11,7 +11,7 @@ use SensitiveParameter;
 /** Opening a mailbox never changes the client's credentials. */
 final readonly class Client
 {
-    public const VERSION = '3.1.0';
+    public const VERSION = '3.1.1';
     private const BASE_URL = 'https://api.mail.td/api/v2';
 
     public Mailboxes $mailboxes;

@@ -92,12 +92,12 @@ final class TransportTest extends HttpTestCase
 
     public function testDisconnectAfterWriteDoesNotReplayMutation(): void
     {
-        $client = $this->client([null, [200, ['workspace_plan' => 'plus']]]);
+        $client = $this->client([null, [200, ['workspace_plan' => 'pro']]]);
         try {
             $client->mailboxes->delete('a');
             self::fail('Expected transport failure');
         } catch (TransportException) {
-            self::assertSame('plus', $client->workspace->plan()['workspace_plan']);
+            self::assertSame('pro', $client->workspace->plan()['workspace_plan']);
         }
         $this->request('DELETE', '/accounts/a');
         $this->request('GET', '/billing/plan');
